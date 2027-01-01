@@ -12,7 +12,7 @@ import {
   statusText,
   placeRole,
 } from "./event-display";
-import { ui, isHebrew, sourceType } from "./language";
+import { ui, isHebrew, sourceType, kinshipLabel } from "./language";
 import { PdfReader } from "./pdf";
 import { Scan } from "./loading";
 import { forEvent, formatOf, isImage, sourceLinks, normalize } from "./catalog";
@@ -174,7 +174,12 @@ function EventList({
         const profileRoles =
           e.roles
             ?.filter((r) => r.person === profileId)
-            .map((r) => ui(r.role)) ?? [];
+            .map((r) =>
+              kinshipLabel(
+                r.role,
+                profileId ? people.get(profileId)?.sex : undefined,
+              ),
+            ) ?? [];
         const { route, labels } = eventLocations(e, places, place);
         const journey = !!route;
         const placeRoles =
@@ -931,7 +936,7 @@ export function Detail({
                     <strong dir="auto">{x.name}</strong>
                     <small>
                       {[
-                        ui(label(r, id)),
+                        kinshipLabel(label(r, id), x.sex),
                         tentative(r) ? ui("uncertain") : "",
                         r.note,
                       ]

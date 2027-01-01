@@ -51,6 +51,8 @@ import {
   Face,
   about,
   dates,
+  sexSymbol,
+  sexLabel,
   file,
   label,
   ordered,
@@ -823,6 +825,16 @@ export function Detail({
                   <>
                     {" "}
                     · <bdi>{birthplace.name}</bdi>
+                  </>
+                )}
+                {p.sex && (
+                  <>
+                    {" "}
+                    ·{" "}
+                    <span className="sexTag" data-sex={p.sex}>
+                      <span aria-hidden="true">{sexSymbol(p.sex)}</span>{" "}
+                      {sexLabel(p.sex)}
+                    </span>
                   </>
                 )}
                 {tentative(p) && <> · {ui("Identity uncertain")}</>}

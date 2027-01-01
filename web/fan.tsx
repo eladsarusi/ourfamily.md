@@ -1,6 +1,6 @@
 import { memo, useState } from "react";
 import type { Graph, Person } from "../src/graph";
-import { file, rtl, tentative, years, type Props } from "./common";
+import { file, rtl, tentative, years, sexSymbol, sexLabel, type Props } from "./common";
 import { ui } from "./language";
 
 const rad = Math.PI / 180;
@@ -215,8 +215,9 @@ function Caption({
     s.depth >= 3 && narrow < 36
       ? [s.person.name]
       : labelLines(s.person.name, large);
-  const year =
+  const rawYear =
     s.person.born || s.person.died ? years(s.person).replace(/ – /g, "–") : "";
+  const year = [sexSymbol(s.person.sex), rawYear].filter(Boolean).join(" ");
   const date = year && !large && (s.depth < 3 || narrow > 51);
   const photoSizes = large ? [48, 42, 42, 30] : [46, 34, 34, 29];
   const sizePhoto =
@@ -343,6 +344,7 @@ export const Fan = memo(function Fan({
         const previewColor = Math.max(0.5, 1 - (s.depth - 3) * 0.13);
         const name = [
           s.person.name,
+          sexLabel(s.person.sex),
           years(s.person),
           s.uncertain ? ui("Uncertain") : "",
         ]

@@ -24,6 +24,12 @@ export type Props = {
 export const rtl = (s = "") =>
   /^[^A-Za-z\u0590-\u08ff]*[\u0590-\u08ff]/.test(s);
 export { eventYear, eventDate as when, ordered } from "./event-display";
+export function sexSymbol(sex?: Person["sex"]) {
+  return sex === "male" ? "♂" : sex === "female" ? "♀" : "";
+}
+export function sexLabel(sex?: Person["sex"]) {
+  return sex === "male" ? ui("Male") : sex === "female" ? ui("Female") : "";
+}
 export function dates(p: Person) {
   return !p.born && !p.died
     ? ui("Dates unknown")

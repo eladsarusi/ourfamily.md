@@ -128,3 +128,27 @@ test("member snapshots strip original filenames, private notes and hidden places
     ).includes("live-name"),
   );
 });
+
+test("person sex field is optional, accepts male or female, survives projection, and rejects unknown values", () => {
+  const valid = merge(empty("Sex field check"), {
+    people: [
+      { id: "m", name: "Male Person", sex: "male", published: true },
+      { id: "f", name: "Female Person", sex: "female", published: true },
+      { id: "u", name: "Unknown Person", published: true },
+    ],
+  });
+  assert.equal(valid.people[0].sex, "male");
+  assert.equal(valid.people[1].sex, "female");
+  assert.equal(valid.people[2].sex, undefined);
+
+  const pub = project(valid);
+  assert.equal(pub.people.find((p) => p.id === "m")?.sex, "male");
+  assert.equal(pub.people.find((p) => p.id === "f")?.sex, "female");
+  assert.equal(pub.people.find((p) => p.id === "u")?.sex, undefined);
+
+  assert.throws(() =>
+    merge(empty("Invalid sex"), {
+      people: [{ id: "x", name: "Bad", sex: "other" as unknown as "male" }],
+    }),
+  );
+});

@@ -32,8 +32,21 @@ import {
   Shrink,
 } from "lucide-react";
 
-import { years, Face, Props, tentative } from "./common";
+import { years, Face, Props, tentative, sexSymbol, sexLabel } from "./common";
 import { layout, kinship } from "./family-layout";
+import {
+  buildCollapseIndex,
+  collapseAllTargets,
+  collapseStorageKey,
+  computeVisibility,
+  expandToReveal,
+  filterGraph,
+  focusOnlySide,
+  loadCollapsed,
+  saveCollapsed,
+  sideParentsFor,
+  toggleCollapsed,
+} from "./tree-collapse";
 export { layout };
 function isShortScreen() {
   return (
@@ -88,12 +101,117 @@ export function Tree({
       pedigree && limit === null ? branchPreview(pedigree, compact) : null,
     [pedigree, limit, compact],
   );
+  const anchorId = g.root || g.people[0]?.id || "";
+  const collapseIndex = useMemo(
+    () => buildCollapseIndex(g, anchorId),
+    [g, anchorId],
+  );
+  const storageKey = useMemo(
+    () =>
+      collapseStorageKey(
+        typeof window !== "undefined" ? window.location.pathname : "/",
+        g.title,
+      ),
+    [g.title],
+  );
+  const [collapsed, setCollapsed] = useState<Set<string>>(() =>
+    loadCollapsed(
+      typeof window !== "undefined" ? window.localStorage : undefined,
+      storageKey,
+      collapseIndex,
+    ),
+  );
+  const pendingFit = useRef<string | "all" | null>(null);
+  const prevStorageKey = useRef(storageKey);
+  useEffect(() => {
+    if (prevStorageKey.current !== storageKey) {
+      prevStorageKey.current = storageKey;
+      setCollapsed(
+        loadCollapsed(
+          typeof window !== "undefined" ? window.localStorage : undefined,
+          storageKey,
+          collapseIndex,
+        ),
+      );
+      return;
+    }
+    setCollapsed((prev) => {
+      let changed = false;
+      const next = new Set<string>();
+      for (const id of prev) {
+        if (collapseIndex.branches.has(id)) next.add(id);
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [storageKey, collapseIndex]);
+  useEffect(() => {
+    saveCollapsed(
+      typeof window !== "undefined" ? window.localStorage : undefined,
+      storageKey,
+      collapsed,
+    );
+  }, [storageKey, collapsed]);
+  const visibility = useMemo(
+    () => computeVisibility(g, collapseIndex, collapsed),
+    [g, collapseIndex, collapsed],
+  );
+  const visibleGraph = useMemo(
+    () => (fan ? g : filterGraph(g, visibility.visibleIds)),
+    [g, fan, visibility.visibleIds],
+  );
+  const sideChoices = useMemo(
+    () => (fan ? null : sideParentsFor(collapseIndex, focus)),
+    [fan, collapseIndex, focus],
+  );
+  const canCollapse = !fan && collapseIndex.branches.size > 0;
+  const collapsedKey = useMemo(
+    () => [...collapsed].toSorted().join(","),
+    [collapsed],
+  );
+  const revealPerson = useCallback(
+    (id: string) => {
+      setCollapsed((prev) => {
+        const next = expandToReveal(g, collapseIndex, prev, id);
+        return next.size === prev.size ? prev : next;
+      });
+    },
+    [g, collapseIndex],
+  );
+  useEffect(() => {
+    if (fan || !focus) return;
+    if (!visibility.visibleIds.has(focus)) revealPerson(focus);
+  }, [fan, focus, visibility.visibleIds, revealPerson]);
+  const onToggleBranch = useCallback(
+    (id: string) => {
+      pendingFit.current = id;
+      setCollapsed((prev) => toggleCollapsed(collapseIndex, prev, id));
+    },
+    [collapseIndex],
+  );
+  const onExpandAll = useCallback(() => {
+    pendingFit.current = "all";
+    setCollapsed(new Set());
+  }, []);
+  const onCollapseAll = useCallback(() => {
+    pendingFit.current = "all";
+    setCollapsed(collapseAllTargets(collapseIndex));
+  }, [collapseIndex]);
+  const onFocusSide = useCallback(
+    (sideRootId: string, parentId: string) => {
+      pendingFit.current = "all";
+      setCollapsed((prev) =>
+        focusOnlySide(g, collapseIndex, prev, sideRootId, parentId),
+      );
+    },
+    [g, collapseIndex],
+  );
   const { nodes, lines } = useMemo(
     () =>
       fan
         ? { nodes: [], lines: [] }
-        : layout(g, g.root || g.people[0]?.id, phone),
-    [g, fan, phone],
+        : layout(visibleGraph, anchorId, phone),
+    [visibleGraph, anchorId, fan, phone],
   );
   const roles = useMemo(
     () => (tracing ? kinship(g, tracing) : null),
@@ -242,7 +360,13 @@ export function Tree({
     paint();
   };
   useLayoutEffect(() => {
-    const openView = () => fit(focus, focus === g.root);
+    const openView = () => {
+      const target = pendingFit.current;
+      pendingFit.current = null;
+      if (target === "all") fit();
+      else if (target) fit(target, true);
+      else fit(focus, focus === g.root);
+    };
     const el = viewport.current!,
       ro = new ResizeObserver(openView);
     ro.observe(el);
@@ -272,7 +396,7 @@ export function Tree({
       ro.disconnect();
       el.removeEventListener("wheel", wheel);
     };
-  }, [focus, g, phone, direction, chart, branch, portrait, landscape, limit]);
+  }, [focus, g, phone, direction, chart, branch, portrait, landscape, limit, collapsedKey]);
   useLayoutEffect(() => {
     changeLimit(null);
     selectBranch("");
@@ -309,7 +433,7 @@ export function Tree({
       onPointerDown={(e) => {
         if (hint.current) hint.current.hidden = true;
         trace("");
-        if ((e.target as Element).closest(".treeControls,.reset,.branchList"))
+        if ((e.target as Element).closest(".treeControls,.reset,.branchList,.branchToggle"))
           return;
         const points = drag.current;
         if (points.size >= 2) return;
@@ -400,7 +524,7 @@ export function Tree({
         if (
           moved.current &&
           e.detail &&
-          !(e.target as Element).closest(".treeControls,.reset,.branchList")
+          !(e.target as Element).closest(".treeControls,.reset,.branchList,.branchToggle")
         ) {
           e.stopPropagation();
           moved.current = false;
@@ -448,6 +572,61 @@ export function Tree({
               </select>
             </label>
           )}
+          {canCollapse && visibility.hiddenTotal > 0 && (
+            <button
+              type="button"
+              className="layoutChoice expandAllBtn"
+              onClick={onExpandAll}
+            >
+              <Expand />
+              <span>{ui("Expand all")}</span>
+            </button>
+          )}
+          {canCollapse && (
+            <label className="layoutChoice branchMenu">
+              <GitFork />
+              <span>
+                {visibility.hiddenTotal > 0
+                  ? ui("{count} hidden").replace(
+                      "{count}",
+                      String(visibility.hiddenTotal),
+                    )
+                  : ui("Branches")}
+              </span>
+              <ChevronDown />
+              <select
+                aria-label={ui("Filter branches")}
+                value=""
+                onChange={(e) => {
+                  const value = e.target.value;
+                  if (value === "expand-all") onExpandAll();
+                  else if (value === "collapse-all") onCollapseAll();
+                  else if (value.startsWith("side:") && sideChoices) {
+                    onFocusSide(sideChoices.sideRootId, value.slice(5));
+                  }
+                }}
+              >
+                <option value="" disabled>
+                  {ui("Filter branches")}
+                </option>
+                <option value="expand-all">{ui("Expand all")}</option>
+                <option value="collapse-all">{ui("Collapse all")}</option>
+                {sideChoices &&
+                  sideChoices.parents.map((parentId) => {
+                    const parent = people.get(parentId);
+                    if (!parent) return null;
+                    return (
+                      <option key={parentId} value={"side:" + parentId}>
+                        {ui("Only {name}’s side").replace(
+                          "{name}",
+                          parent.name,
+                        )}
+                      </option>
+                    );
+                  })}
+              </select>
+            </label>
+          )}
           {!fan && (
             <label className="layoutChoice">
               <LocateFixed />
@@ -458,6 +637,7 @@ export function Tree({
                 value=""
                 onChange={(e) => {
                   const id = e.target.value;
+                  revealPerson(id);
                   if (id === focus) fit(id);
                   else onFocus(id);
                 }}
@@ -609,10 +789,17 @@ export function Tree({
             {nodes.map(({ id, x, y, tone, via }) => {
               const p = people.get(id)!;
               const role = roles?.get(id);
+              const branchInfo = collapseIndex.branches.get(id);
+              const hiddenCount = visibility.hiddenByNode.get(id) ?? 0;
+              const isCollapsed = hiddenCount > 0;
               return (
                 <div
                   key={id}
-                  className={"limb" + (phone ? " compactAncestor" : "")}
+                  className={
+                    "limb" +
+                    (phone ? " compactAncestor" : "") +
+                    (isCollapsed ? " isCollapsed" : "")
+                  }
                   data-name={scale < 0.46 ? p.name : undefined}
                   data-tone={tone}
                   data-trace={roles ? id === tracing || !!role : undefined}
@@ -635,8 +822,18 @@ export function Tree({
                       (tentative(p) ? " possible" : "")
                     }
                     data-id={id}
+                    data-sex={p.sex}
                     onClick={() => pick("person", id)}
                   >
+                    {p.sex && (
+                      <span
+                        className="sexMark"
+                        aria-label={sexLabel(p.sex)}
+                        title={sexLabel(p.sex)}
+                      >
+                        {sexSymbol(p.sex)}
+                      </span>
+                    )}
                     <Face portraits={portraits} id={id} />
                     <strong
                       dir="auto"
@@ -657,6 +854,49 @@ export function Tree({
                       </small>
                     )}
                   </button>
+                  {branchInfo && (
+                    <button
+                      type="button"
+                      className={
+                        "branchToggle " +
+                        (branchInfo.direction === "up"
+                          ? "branchUp"
+                          : "branchDown") +
+                        (isCollapsed ? " collapsed" : "")
+                      }
+                      aria-expanded={!isCollapsed}
+                      aria-label={
+                        isCollapsed
+                          ? ui("Expand branch of {name} ({count} hidden)")
+                              .replace("{name}", p.name)
+                              .replace("{count}", String(hiddenCount))
+                          : ui("Collapse branch of {name}").replace(
+                              "{name}",
+                              p.name,
+                            )
+                      }
+                      title={
+                        isCollapsed
+                          ? ui("Expand branch of {name} ({count} hidden)")
+                              .replace("{name}", p.name)
+                              .replace("{count}", String(hiddenCount))
+                          : ui("Collapse branch of {name}").replace(
+                              "{name}",
+                              p.name,
+                            )
+                      }
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleBranch(id);
+                      }}
+                    >
+                      {isCollapsed ? (
+                        <span dir="ltr">+{hiddenCount}</span>
+                      ) : (
+                        <Minus />
+                      )}
+                    </button>
+                  )}
                   {via && (
                     <button
                       type="button"
@@ -686,15 +926,40 @@ export function Tree({
           {ui("Back to")} <bdi>{people.get(g.root!)?.name}</bdi>
         </button>
       )}
-      {(chart?.sectors.some((s) => s.uncertain) ||
-        preview?.arcs.some((s) => s.uncertain) ||
-        lines.some((l) => l.parts.some((p) => p.weak)) ||
-        nodes.some((n) => n.via?.weak || tentative(people.get(n.id)!))) && (
-        <div className="treeLegend">
-          <i />
-          {ui("Uncertain")}
-        </div>
-      )}
+      {(() => {
+        const showUncertain =
+          chart?.sectors.some((s) => s.uncertain) ||
+          preview?.arcs.some((s) => s.uncertain) ||
+          lines.some((l) => l.parts.some((p) => p.weak)) ||
+          nodes.some((n) => n.via?.weak || tentative(people.get(n.id)!));
+        const hasMale = chart
+          ? chart.sectors.some((s) => s.person.sex === "male")
+          : nodes.some((n) => people.get(n.id)?.sex === "male");
+        const hasFemale = chart
+          ? chart.sectors.some((s) => s.person.sex === "female")
+          : nodes.some((n) => people.get(n.id)?.sex === "female");
+        if (!showUncertain && !hasMale && !hasFemale) return null;
+        return (
+          <div className="treeLegend">
+            {hasMale && (
+              <span className="sexLegend" data-sex="male">
+                <span aria-hidden="true">♂</span> {ui("Male")}
+              </span>
+            )}
+            {hasFemale && (
+              <span className="sexLegend" data-sex="female">
+                <span aria-hidden="true">♀</span> {ui("Female")}
+              </span>
+            )}
+            {showUncertain && (
+              <span className="uncertainLegend">
+                <i />
+                {ui("Uncertain")}
+              </span>
+            )}
+          </div>
+        );
+      })()}
     </section>
   );
 }

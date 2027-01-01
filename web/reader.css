@@ -1455,3 +1455,155 @@ dialog.detail-media:has(.scanFrame)::backdrop {
 .fanTree[data-compact] .branchList::before {
   margin-inline: 6px;
 }
+
+/* Classic tree branch collapse / expand */
+.classicTree .branchToggle {
+  position: absolute;
+  inset-inline-end: 8px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--thin);
+  background: var(--surface);
+  color: var(--faded);
+  box-shadow: 0 2px 6px #12342d14;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 0.14s ease,
+    color 0.14s ease,
+    border-color 0.14s ease,
+    transform 0.14s ease;
+}
+.classicTree .branchToggle.branchUp {
+  top: -15px;
+}
+.classicTree .branchToggle.branchDown {
+  bottom: -15px;
+}
+.classicTree .branchToggle svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.25;
+}
+.classicTree .branchToggle:hover,
+.classicTree .branchToggle:focus-visible {
+  background: var(--ink);
+  color: var(--card);
+  border-color: var(--ink);
+  transform: scale(1.06);
+}
+.classicTree .branchToggle.collapsed {
+  min-width: 30px;
+  padding: 0 8px;
+  background: var(--ink);
+  color: var(--card);
+  border-color: var(--ink);
+}
+.classicTree .branchToggle.collapsed:hover,
+.classicTree .branchToggle.collapsed:focus-visible {
+  background: #285451;
+  border-color: #285451;
+}
+.classicTree .limb.isCollapsed .person {
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--ink) 28%, transparent),
+    0 4px 12px #12342d12;
+}
+.classicTree .compactAncestor .branchToggle {
+  inset-inline-end: 5px;
+  min-width: 22px;
+  min-height: 22px;
+  height: 22px;
+  font-size: 0.72rem;
+}
+.classicTree .compactAncestor .branchToggle.collapsed {
+  min-width: 26px;
+  padding: 0 6px;
+}
+.classicTree .expandAllBtn {
+  cursor: pointer;
+  background: var(--ink);
+  color: var(--card);
+}
+.classicTree .expandAllBtn:hover,
+.classicTree .expandAllBtn:focus-visible {
+  background: #285451;
+}
+@media (max-width: 740px) {
+  .classicTree .treeMode {
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: calc(100vw - 16px);
+  }
+}
+
+/* Optional person sex marker (male / female; absent = unknown) */
+.classicTree .person[data-sex="male"] {
+  border-inline-start: 3px solid color-mix(in srgb, #3b6998 55%, transparent);
+}
+.classicTree .person[data-sex="female"] {
+  border-inline-start: 3px solid color-mix(in srgb, #a44d63 55%, transparent);
+}
+.classicTree .person.chosen[data-sex="male"] {
+  border-inline-start-color: #9dc5eb;
+}
+.classicTree .person.chosen[data-sex="female"] {
+  border-inline-start-color: #eeb5c4;
+}
+.classicTree .sexMark {
+  position: absolute;
+  top: 5px;
+  inset-inline-start: 7px;
+  font-size: 0.78rem;
+  line-height: 1;
+  font-weight: 600;
+  opacity: 0.78;
+  pointer-events: none;
+}
+.classicTree .person[data-sex="male"] .sexMark {
+  color: #3b6998;
+}
+.classicTree .person[data-sex="female"] .sexMark {
+  color: #a44d63;
+}
+.classicTree .person.chosen[data-sex="male"] .sexMark {
+  color: #b7d4f2;
+}
+.classicTree .person.chosen[data-sex="female"] .sexMark {
+  color: #f5c6d2;
+}
+.treeLegend .sexLegend,
+.treeLegend .uncertainLegend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.treeLegend .sexLegend[data-sex="male"] span {
+  color: #3b6998;
+  font-weight: 600;
+}
+.treeLegend .sexLegend[data-sex="female"] span {
+  color: #a44d63;
+  font-weight: 600;
+}
+.treeLegend .sexLegend + .sexLegend,
+.treeLegend .sexLegend + .uncertainLegend {
+  margin-inline-start: 10px;
+}
+.lifespan .sexTag[data-sex="male"] span {
+  color: #3b6998;
+}
+.lifespan .sexTag[data-sex="female"] span {
+  color: #a44d63;
+}

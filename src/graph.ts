@@ -40,6 +40,7 @@ export const schemas = {
     born: line.optional(),
     died: line.optional(),
     life: z.enum(["living", "deceased", "unknown"]).optional(),
+    sex: z.enum(["male", "female"]).optional(),
     summary: text.optional(),
     question: text.optional(),
   }),

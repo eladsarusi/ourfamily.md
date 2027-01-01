@@ -239,3 +239,158 @@ test("sibling links point back to the connected family regardless of input direc
   for (const id of ["first", "next", "last"])
     assert.equal(nodes.find((n) => n.id === id)?.via?.id, "paolo");
 });
+
+import {
+  buildCollapseIndex,
+  collapseAllTargets,
+  collapseStorageKey,
+  computeVisibility,
+  expandToReveal,
+  filterGraph,
+  focusOnlySide,
+  loadCollapsed,
+  saveCollapsed,
+  sideParentsFor,
+  toggleCollapsed,
+} from "../web/tree-collapse.ts";
+
+test("classic tree collapse hides ancestors, descendants, and siblings attached through parents", () => {
+  // Extend sample with an aunt (marco's sister) and a cousin (aunt's child)
+  const g = structuredClone(sample);
+  g.people.push(
+    { id: "sofia", name: "Sofia Marin" },
+    { id: "gino", name: "Gino Conti" },
+    { id: "leo", name: "Leo Conti" },
+  );
+  g.relationships.push(
+    { id: "p-luca-sofia", kind: "parent", from: "luca", to: "sofia" },
+    { id: "p-clara-sofia", kind: "parent", from: "clara", to: "sofia" },
+    { id: "partner-sofia", kind: "partner", from: "sofia", to: "gino" },
+    { id: "p-sofia-leo", kind: "parent", from: "sofia", to: "leo" },
+    { id: "p-gino-leo", kind: "parent", from: "gino", to: "leo" },
+  );
+
+  const index = buildCollapseIndex(g, "rosa");
+  assert.equal(index.branches.get("marco")?.direction, "up");
+  assert.equal(index.branches.get("ada")?.direction, "up");
+  assert.equal(index.branches.get("rosa")?.direction, "down");
+  assert.equal(index.branches.get("sofia")?.direction, "down");
+  assert.equal(index.branches.has("ben"), false);
+
+  // Collapsing marco hides his parents (luca, clara), his sibling (sofia), sofia's partner (gino) and child (leo)
+  const collapsedMarco = toggleCollapsed(index, new Set(), "marco");
+  const visMarco = computeVisibility(g, index, collapsedMarco);
+  assert.equal(visMarco.hiddenByNode.get("marco"), 5);
+  assert.equal(visMarco.hiddenTotal, 5);
+  for (const id of ["luca", "clara", "sofia", "gino", "leo"]) {
+    assert.equal(visMarco.visibleIds.has(id), false);
+  }
+  for (const id of ["rosa", "marco", "ada", "aldo", "eva", "paolo", "marta", "nina", "ben"]) {
+    assert.equal(visMarco.visibleIds.has(id), true);
+  }
+
+  // Filtered graph lays out cleanly with only visible people
+  const filtered = filterGraph(g, visMarco.visibleIds);
+  const laid = layout(filtered, "rosa");
+  assert.equal(laid.nodes.length, visMarco.visibleIds.size);
+  assert.deepEqual(
+    new Set(laid.nodes.map((n) => n.id)),
+    visMarco.visibleIds,
+  );
+
+  // Collapsing root (rosa) hides her descendants (marta, nina) while keeping partner paolo
+  const collapsedRosa = toggleCollapsed(index, new Set(), "rosa");
+  const visRosa = computeVisibility(g, index, collapsedRosa);
+  assert.equal(visRosa.hiddenByNode.get("rosa"), 2);
+  assert.equal(visRosa.visibleIds.has("marta"), false);
+  assert.equal(visRosa.visibleIds.has("nina"), false);
+  assert.equal(visRosa.visibleIds.has("paolo"), true);
+
+  // Collapsing non-ancestry relative (sofia) hides her partner & child (gino, leo)
+  const collapsedSofia = toggleCollapsed(index, new Set(), "sofia");
+  const visSofia = computeVisibility(g, index, collapsedSofia);
+  assert.equal(visSofia.hiddenByNode.get("sofia"), 2);
+  assert.equal(visSofia.visibleIds.has("sofia"), true);
+  assert.equal(visSofia.visibleIds.has("gino"), false);
+  assert.equal(visSofia.visibleIds.has("leo"), false);
+
+  // Collapsing top-level ancestor (luca) hides his non-ancestry child sofia (+ gino, leo)
+  const collapsedLuca = toggleCollapsed(index, new Set(), "luca");
+  const visLuca = computeVisibility(g, index, collapsedLuca);
+  assert.equal(visLuca.hiddenByNode.get("luca"), 3);
+  assert.equal(visLuca.visibleIds.has("luca"), true);
+  assert.equal(visLuca.visibleIds.has("clara"), true);
+  assert.equal(visLuca.visibleIds.has("marco"), true);
+  assert.equal(visLuca.visibleIds.has("sofia"), false);
+
+  // If both co-parents luca and clara are collapsed, expanding either one reveals sofia
+  const bothTop = toggleCollapsed(index, collapsedLuca, "clara");
+  const expandedViaClara = toggleCollapsed(index, bothTop, "clara");
+  assert.equal(computeVisibility(g, index, expandedViaClara).visibleIds.has("sofia"), true);
+});
+
+test("collapse all, focus-only-side, and expandToReveal for hidden people", () => {
+  const g = structuredClone(sample);
+  g.people.push({ id: "unconnected", name: "Unconnected Person" });
+  const index = buildCollapseIndex(g, "rosa");
+
+  // Collapse all targets top-level branches around anchor without hiding unconnected components
+  const allCollapsed = collapseAllTargets(index);
+  assert.deepEqual(
+    [...allCollapsed].sort(),
+    ["ada", "marco", "rosa"],
+  );
+  const visAll = computeVisibility(g, index, allCollapsed);
+  assert.equal(visAll.visibleIds.has("rosa"), true);
+  assert.equal(visAll.visibleIds.has("marco"), true);
+  assert.equal(visAll.visibleIds.has("ada"), true);
+  assert.equal(visAll.visibleIds.has("luca"), false);
+  assert.equal(visAll.visibleIds.has("aldo"), false);
+  assert.equal(visAll.visibleIds.has("marta"), false);
+  assert.equal(visAll.visibleIds.has("unconnected"), true);
+
+  // Jumping to hidden person "luca" expands marco but keeps ada and rosa collapsed
+  const revealed = expandToReveal(g, index, allCollapsed, "luca");
+  const visRevealed = computeVisibility(g, index, revealed);
+  assert.equal(visRevealed.visibleIds.has("luca"), true);
+  assert.equal(visRevealed.visibleIds.has("clara"), true);
+  assert.equal(visRevealed.visibleIds.has("aldo"), false);
+  assert.equal(visRevealed.visibleIds.has("marta"), false);
+
+  // Focus only mother's side (ada) collapses marco and reveals ada's ancestors
+  const sides = sideParentsFor(index, "rosa")!;
+  assert.equal(sides.sideRootId, "rosa");
+  assert.deepEqual([...sides.parents].sort(), ["ada", "marco"]);
+  const onlyAda = focusOnlySide(g, index, allCollapsed, sides.sideRootId, "ada");
+  const visAda = computeVisibility(g, index, onlyAda);
+  assert.equal(visAda.visibleIds.has("aldo"), true);
+  assert.equal(visAda.visibleIds.has("eva"), true);
+  assert.equal(visAda.visibleIds.has("luca"), false);
+  assert.equal(visAda.visibleIds.has("clara"), false);
+});
+
+test("collapse state persists cleanly via storage helpers and ignores stale IDs", () => {
+  const index = buildCollapseIndex(sample, "rosa");
+  const store = new Map<string, string>();
+  const storage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      store.set(k, v);
+    },
+    removeItem: (k: string) => {
+      store.delete(k);
+    },
+  };
+  const key = collapseStorageKey("/archive/", "Marin Family");
+  saveCollapsed(storage, key, new Set(["marco", "ada"]));
+  assert.deepEqual(
+    [...loadCollapsed(storage, key, index)].sort(),
+    ["ada", "marco"],
+  );
+  // Stale or non-collapsible IDs are filtered out on load
+  storage.setItem(key, JSON.stringify(["marco", "ben", "nonexistent", 123]));
+  assert.deepEqual([...loadCollapsed(storage, key, index)], ["marco"]);
+  // Saving empty clears key
+  saveCollapsed(storage, key, new Set());
+  assert.equal(store.has(key), false);
+});

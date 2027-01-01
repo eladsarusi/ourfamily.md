@@ -302,6 +302,16 @@ const hebrew: Record<string, string> = {
     "מיון לפי האירוע המוקדם ביותר, כותרת או סוג",
   "Globe of family places. Select any place in the list for its history.":
     "מפת המשפחה. בחרו מקום ברשימה כדי לקרוא על ההיסטוריה שלו.",
+  Male: "זכר",
+  Female: "נקבה",
+  "Expand all": "הרחבת הכול",
+  "Collapse all": "כיווץ הכול",
+  "Filter branches": "סינון ענפים",
+  "{count} hidden": "{count} מוסתרים",
+  "Only {name}’s side": "רק הצד של {name}",
+  "Collapse branch of {name}": "כיווץ הענף של {name}",
+  "Expand branch of {name} ({count} hidden)":
+    "הרחבת הענף של {name} ({count} מוסתרים)",
 };
 export const isHebrew = () =>
   typeof document !== "undefined" && document.documentElement.lang === "he";

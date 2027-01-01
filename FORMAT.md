@@ -40,7 +40,7 @@ Generated folders include schema/records.json with one JSON Schema per collectio
 
 | Collection | What to store once |
 |---|---|
-| people | Display name, variants and language/script, optional time and source for each name, life status, summary. Life can be living, deceased or unknown even when the date is missing. |
+| people | Display name, variants and language/script, optional time and source for each name, life status, optional `sex` (`male` or `female`; omit when unknown — never inferred by the tool), summary. Life can be living, deceased or unknown even when the date is missing. |
 | relationships | Parent or guardian pointing toward child, or partner. Specify biological, adoptive, foster, step or unknown lineage only where supported. Use a reported sibling or collateral connection when the path is unknown. Derive grandparents and other paths by traversing confirmed links. |
 | events | One event with participants, their roles, sources, per-person accounts, original date and place roles. A witness is distinct from a spouse. Multiple accounts can disagree. |
 | places | One location with historical names, coordinates and precision. Only pair origin and destination on the same event. An archive's location says nothing about a person's residence. |

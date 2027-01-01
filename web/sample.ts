@@ -227,15 +227,30 @@ export const sample: Graph = {
       },
     ],
   },
-  people: people.map(([id, name, born, died, summary]) => ({
-    id,
-    name,
-    born,
-    died,
-    summary,
-    life: died ? "deceased" : "unknown",
-    status: id === "aldo" ? "possible" : "reported",
-  })),
+  people: people.map(([id, name, born, died, summary]) => {
+    const sex = ({
+  rosa: "female",
+  marco: "male",
+  ada: "female",
+  luca: "male",
+  clara: "female",
+  eva: "female",
+  paolo: "male",
+  marta: "female",
+  nina: "female",
+  ben: "male",
+} as Record<string, "male" | "female">)[id];
+    return {
+      id,
+      name,
+      born,
+      died,
+      summary,
+      life: died ? "deceased" : "unknown",
+      ...(sex ? { sex } : {}),
+      status: id === "aldo" ? "possible" : "reported",
+    };
+  }),
   relationships: [
     "luca marco",
     "clara marco",

@@ -285,6 +285,13 @@
           "unknown"
         ]
       },
+      "sex": {
+        "type": "string",
+        "enum": [
+          "male",
+          "female"
+        ]
+      },
       "summary": {
         "type": "string",
         "minLength": 1,

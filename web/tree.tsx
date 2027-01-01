@@ -1,4 +1,4 @@
-import { ui, isHebrew } from "./language";
+import { ui, isHebrew, kinshipLabel } from "./language";
 import { beginTreePinch, treeScale } from "./navigation";
 import {
   Fan,
@@ -843,7 +843,7 @@ export function Tree({
                     </strong>
                     {role ? (
                       <small className="kinship">
-                        {ui(role.title)}
+                        {kinshipLabel(role.title, p.sex)}
                         {role.weak ? " ?" : ""}
                       </small>
                     ) : (
@@ -906,7 +906,7 @@ export function Tree({
                     >
                       <span>
                         {via.weak ? "? " : ""}
-                        {ui(via.label)} · <bdi>{people.get(via.id)?.name}</bdi>
+                        {kinshipLabel(via.label, people.get(via.id)?.sex)} · <bdi>{people.get(via.id)?.name}</bdi>
                       </span>
                     </button>
                   )}

@@ -1,6 +1,6 @@
 import type { Entry, Graph, Person } from "../src/graph";
 import { dateYears } from "../src/dates";
-import { ui, isHebrew } from "./language";
+import { ui, isHebrew, kinshipLabel } from "./language";
 
 const kinds: Record<string, string> = {
   memory: "Memory",
@@ -73,7 +73,9 @@ export function subjectName(person: Person, text: string) {
 export function participantLabel(person: Person, e: Entry, text = e.text) {
   const roles = [
     ...new Set(
-      e.roles?.filter((r) => r.person === person.id).map((r) => ui(r.role)),
+      e.roles
+        ?.filter((r) => r.person === person.id)
+        .map((r) => kinshipLabel(r.role, person.sex)),
     ),
   ];
   return (

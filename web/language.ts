@@ -303,6 +303,37 @@ const hebrew: Record<string, string> = {
   "Globe of family places. Select any place in the list for its history.":
     "מפת המשפחה. בחרו מקום ברשימה כדי לקרוא על ההיסטוריה שלו.",
   Male: "זכר",
+  Brother: "אח",
+  Sister: "אחות",
+  brother: "אח",
+  sister: "אחות",
+  Son: "בן",
+  Daughter: "בת",
+  son: "בן",
+  daughter: "בת",
+  Father: "אב",
+  Mother: "אם",
+  Husband: "בעל",
+  Wife: "אישה",
+  husband: "בעל",
+  wife: "אישה",
+  Nephew: "אחיין",
+  Niece: "אחיינית",
+  nephew: "אחיין",
+  niece: "אחיינית",
+  Uncle: "דוד",
+  Aunt: "דודה",
+  uncle: "דוד",
+  aunt: "דודה",
+  Grandfather: "סב",
+  Grandmother: "סבתא",
+  grandfather: "סב",
+  grandmother: "סבתא",
+  Grandson: "נכד",
+  Granddaughter: "נכדה",
+  grandson: "נכד",
+  granddaughter: "נכדה",
+
   Female: "נקבה",
   "Expand all": "הרחבת הכול",
   "Collapse all": "כיווץ הכול",
@@ -317,6 +348,44 @@ export const isHebrew = () =>
   typeof document !== "undefined" && document.documentElement.lang === "he";
 export const ui = (english: string) =>
   isHebrew() && Object.hasOwn(hebrew, english) ? hebrew[english] : english;
+// The sex is always that of the person being described by the label.
+// Never infer it from a name or from the other person in the relationship.
+const genderedLabels: Record<string, [string, string]> = {
+  parent: ["father", "mother"],
+  Parent: ["Father", "Mother"],
+  child: ["son", "daughter"],
+  Child: ["Son", "Daughter"],
+  sibling: ["brother", "sister"],
+  Sibling: ["Brother", "Sister"],
+  spouse: ["husband", "wife"],
+  Spouse: ["Husband", "Wife"],
+  "Niece or nephew": ["Nephew", "Niece"],
+  "Aunt or uncle": ["Uncle", "Aunt"],
+  Grandparent: ["Grandfather", "Grandmother"],
+  grandparent: ["grandfather", "grandmother"],
+  Grandchild: ["Grandson", "Granddaughter"],
+  grandchild: ["grandson", "granddaughter"],
+};
+// English keeps these neutral words; Hebrew distinguishes masculine and feminine.
+const hebrewGenderedLabels: Record<string, [string, string]> = {
+  partner: ["בן זוג", "בת זוג"],
+  Partner: ["בן זוג", "בת זוג"],
+  cousin: ["בן דוד", "בת דודה"],
+  Cousin: ["בן דוד", "בת דודה"],
+  Guardian: ["אפוטרופוס", "אפוטרופא"],
+  guardian: ["אפוטרופוס", "אפוטרופא"],
+  witness: ["עד", "עדה"],
+  "Co-parent": ["אב של ילד משותף", "אם של ילד משותף"],
+};
+export function kinshipLabel(generic: string, sex?: "male" | "female"): string {
+  if (sex !== "male" && sex !== "female") return ui(generic);
+  const i = sex === "male" ? 0 : 1;
+  if (Object.hasOwn(genderedLabels, generic))
+    return ui(genderedLabels[generic][i]);
+  if (isHebrew() && Object.hasOwn(hebrewGenderedLabels, generic))
+    return hebrewGenderedLabels[generic][i];
+  return ui(generic);
+}
 export type Language = "en" | "he";
 export type LanguageSetting = Language | "auto";
 export function sourceType(kind: string) {
